@@ -864,20 +864,32 @@
 
     function sendToGoogleSheet(controllerID, sensorID, reading, checkbox, wrapper) {
 
+      // Send the switch state and APP sender ID (110) together.
+      // ID 110: 0 = APP, 1 = ESP.
+      const batchData = `${sensorID}:${reading},110:0`;
+
+      const body = new URLSearchParams({
+        mode: "sensorBatch",
+        controllerID: controllerID,
+        count: "2",
+        data: batchData
+      });
+
       fetch(BASE_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded"
         },
-        body:
-          "controllerID=" + controllerID +
-          "&sensorID=" + sensorID +
-          "&reading=" + reading
+        body: body.toString()
       })
         .then(res => res.text())
         .then(res => {
 
-          console.log("Updated:", res);
+          console.log("Switch and sender updated:", res);
+
+          if (!res.startsWith("OK:")) {
+            throw new Error(res || "Google Sheet update failed");
+          }
 
           if (wrapper) wrapper.classList.remove("loading");
 
