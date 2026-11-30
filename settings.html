@@ -1040,17 +1040,24 @@
           toggleSection(id, header);
         }
 
+        function getSensorCategory(sensorID) {
+          if (sensorID >= 10 && sensorID <= 99) return "Sensor";
+          if (sensorID >= 120 && sensorID <= 139) return "Indicator";
+          if (sensorID >= 140 && sensorID <= 149) return "Switch";
+          return null;
+        }
+
         function updateSensorTitle() {
 
           const el = document.getElementById("sensorTitle");
 
           if (!selected) {
-            el.innerText = "Select : Sensor or I/O";
+            el.innerText = "Select : Sensor / Indicator / Switch";
             return;
           }
 
-          const labelType = selected.sensorID >= 130 ? "Selected I/O" : "Selected Sensor";
-          el.innerText = `${labelType} : ${selected.sensorID}`;
+          const labelType = getSensorCategory(Number(selected.sensorID));
+          el.innerText = `Selected ${labelType || "I/O"} : ${selected.sensorID}`;
         }
 
         /* LOAD SETTINGS */
@@ -1076,17 +1083,21 @@
 
             let defaultSensor = null;
 
-            [...sensors, ...io].forEach(s => {
-              const labelType = s.sensorID >= 130 ? "IO" : "Sensor";
-              const o = document.createElement("option");
-              o.value = s.sensorID;
-              o.textContent = `${labelType} ${s.sensorID}`;
-              sel.appendChild(o);
+            // Show only configured Sensor, Indicator and Switch ID ranges.
+            // IDs 100-119 and all IDs outside these ranges are excluded.
+            [...sensors, ...io]
+              .filter(s => getSensorCategory(Number(s.sensorID)) !== null)
+              .forEach(s => {
+                const labelType = getSensorCategory(Number(s.sensorID));
+                const o = document.createElement("option");
+                o.value = s.sensorID;
+                o.textContent = `${labelType} ${s.sensorID}`;
+                sel.appendChild(o);
 
-              if (s.sensorID == 10) {
-                defaultSensor = s;
-              }
-            });
+                if (Number(s.sensorID) === 10) {
+                  defaultSensor = s;
+                }
+              });
 
             // ✅ Apply default selection AFTER loop
             if (defaultSensor) {
@@ -1098,10 +1109,17 @@
             }
 
             // fallback
-            else if (sensors.length) {
-              selected = sensors[0];
-              sel.value = sensors[0].sensorID;
-              renderDisplay(); // only load, don't open
+            else {
+              const firstAvailable = [...sensors, ...io].find(
+                s => getSensorCategory(Number(s.sensorID)) !== null
+              );
+
+              if (firstAvailable) {
+                selected = firstAvailable;
+                sel.value = firstAvailable.sensorID;
+                renderDisplay();
+                updateSensorTitle();
+              }
             }
 
             closeAllSections();
@@ -1146,7 +1164,7 @@
 
             const formulaSection = document.getElementById("formulaBox").parentElement;
 
-            if (selected.sensorID >= 130) {
+            if (getSensorCategory(Number(selected.sensorID)) !== "Sensor") {
               formulaSection.style.display = "none";
             } else {
               formulaSection.style.display = "block";
@@ -1191,8 +1209,9 @@
 
           if (!selected) return;
           const s = selected;
-          const isIO = s.sensorID >= 130;
-          const labelType = isIO ? "I/O" : "Sensor";
+          const category = getSensorCategory(Number(s.sensorID));
+          const isIO = category !== "Sensor";
+          const labelType = category || "I/O";
           let highOp = ">";
           let highVal = "";
 
