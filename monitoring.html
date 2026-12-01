@@ -343,7 +343,16 @@
     }
 
     input:checked+.slider {
-      background: #17c964;
+      background: var(--switch-on-color, #17c964);
+    }
+
+    /* OFF colour is configured per device from Sheet column M */
+    .switch .slider {
+      background: var(--switch-off-color, #ff4d4f);
+    }
+
+    .switch input:checked+.slider {
+      background: var(--switch-on-color, #17c964);
     }
 
     input:checked+.slider:before {
@@ -357,7 +366,7 @@
       height: 30px;
       min-width: 18px;
       border-radius: 50%;
-      background: #ff4d4f;
+      background: var(--indicator-off-color, #ff4d4f);
       box-shadow: 0 0 8px rgba(255, 77, 79, 0.55);
       margin: 0 16px;
       vertical-align: middle;
@@ -365,7 +374,7 @@
 
     /* ON STATE - GREEN PULSING */
     .status-indicator.on {
-      background: #17c964;
+      background: var(--indicator-on-color, #17c964);
       animation: indicatorPulse 0.5s ease-in-out infinite;
     }
 
@@ -702,6 +711,12 @@
               let isSwitch = item.sensorID >= 140 && item.sensorID <= 159;
               let isIndicator = item.sensorID >= 120 && item.sensorID <= 139;
 
+              // Column L = ON colour; column M = OFF colour.
+              // Blank/invalid values fall back to green/red.
+              const deviceColors = (isSwitch || isIndicator)
+                ? getDeviceStateColors(item)
+                : null;
+
               card.innerHTML = `
           <div class="card-header">
             <div class="title"></div>
@@ -734,6 +749,18 @@
 
               const cID = item.controllerID;
               const sID = item.sensorID;
+
+              if (deviceColors) {
+                if (isSwitch) {
+                  const switchWrapper = card.querySelector(".switch");
+                  switchWrapper.style.setProperty("--switch-on-color", deviceColors.onColor);
+                  switchWrapper.style.setProperty("--switch-off-color", deviceColors.offColor);
+                } else if (isIndicator) {
+                  const indicator = card.querySelector(".status-indicator");
+                  indicator.style.setProperty("--indicator-on-color", deviceColors.onColor);
+                  indicator.style.setProperty("--indicator-off-color", deviceColors.offColor);
+                }
+              }
 
               let title;
 
@@ -921,6 +948,23 @@
           if (wrapper) wrapper.classList.remove("loading");
 
         });
+    }
+
+    // Sheet columns L/M (High/Low) define ON/OFF colours for IDs 120-159.
+    // Accept valid CSS colours; use green/red defaults for blank or invalid values.
+    function getDeviceStateColors(item) {
+      const onCandidate = item.high == null ? "" : String(item.high).trim();
+      const offCandidate = item.low == null ? "" : String(item.low).trim();
+
+      const onColor = onCandidate && CSS.supports("color", onCandidate)
+        ? onCandidate
+        : "#17c964";
+
+      const offColor = offCandidate && CSS.supports("color", offCandidate)
+        ? offCandidate
+        : "#ff4d4f";
+
+      return { onColor, offColor };
     }
 
     function checkCondition(value, condition) {
